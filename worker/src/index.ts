@@ -11,7 +11,7 @@ import foldersRouter from './routes/folders'
 import { handleScheduled } from './cron'
 import { verifyTurnstile } from './lib/turnstile'
 
-const app = new Hono<{ Bindings: Env }>()
+export const app = new Hono<{ Bindings: Env }>()
 
 // ⚠ Sustituye con tu URL real del Worker tras el primer deploy
 const PRODUCTION_URL = 'https://privatepaste-production.YOUR_SUBDOMAIN.workers.dev'
