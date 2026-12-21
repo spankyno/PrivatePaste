@@ -76,14 +76,14 @@ async function hashPw(password: string): Promise<string> {
   const saltHex   = toHex(salt.buffer)
   const keyMat    = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
   const bits      = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100_000, hash: 'SHA-256' }, keyMat, 256)
-  return `pbkdf2:${saltHex}:${toHex(bits)}`
+  return `pbkdf2-sha256$${saltHex}$${toHex(bits)}`
 }
 
 /** Verifica contraseña — soporta el formato antiguo sha256 y el nuevo pbkdf2 */
 async function verifyPw(password: string, stored: string): Promise<boolean> {
-  if (stored.startsWith('pbkdf2:')) {
-    // Formato nuevo: pbkdf2:saltHex:hashHex
-    const parts   = stored.split(':')
+  if (stored.startsWith('pbkdf2-sha256$') || stored.startsWith('pbkdf2:')) {
+    // Formato actual: pbkdf2-sha256$saltHex$hashHex (anterior: pbkdf2:saltHex:hashHex)
+    const parts   = stored.startsWith('pbkdf2-sha256$') ? stored.split('$') : stored.split(':')
     const saltHex = parts[1] ?? ''
     const hashHex = parts[2] ?? ''
     const saltBuf = new Uint8Array(saltHex.match(/.{2}/g)!.map(h => parseInt(h, 16)))
@@ -201,6 +201,12 @@ app.post('/api/auth/sign-in/email', authRateLimit, async (c) => {
 
     if (!await verifyPw(body.password, account.password))
       return jsonRes({ error: 'Invalid email or password' }, 401)
+
+    // Migra hashes legacy (SHA-256) a PBKDF2 tras un login correcto.
+    if (!account.password.startsWith('pbkdf2-sha256$')) {
+      await db.prepare('UPDATE accounts SET password = ?, updated_at = ? WHERE user_id = ? AND provider_id = ?')
+        .bind(await hashPw(body.password), now, user.id, 'email').run()
+    }
 
     const token = nanoid(32)
     const exp   = now + 2592000
