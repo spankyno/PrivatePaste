@@ -231,6 +231,40 @@ app.post('/api/auth/sign-out', async (c) => {
   return jsonRes({ success: true }, 200, { 'Set-Cookie': setCookie('', true) })
 })
 
+// ─── POST /api/auth/change-password ───────────────────────────────────────────
+app.post('/api/auth/change-password', authRateLimit, async (c) => {
+  try {
+    const user = c.get('user')
+    if (!user) return jsonRes({ error: 'Authentication required' }, 401)
+
+    const body = await c.req.json<{ currentPassword: string; newPassword: string }>()
+    if (!body.currentPassword || !body.newPassword)
+      return jsonRes({ error: 'Current and new password required' }, 400)
+    if (body.newPassword.length < 8)
+      return jsonRes({ error: 'Password must be at least 8 characters' }, 400)
+
+    const db = c.env.DB
+    const account = await db.prepare('SELECT password FROM accounts WHERE user_id = ? AND provider_id = ?')
+      .bind(user.id, 'email').first<{ password: string }>()
+    if (!account?.password || !await verifyPw(body.currentPassword, account.password))
+      return jsonRes({ error: 'Current password is incorrect' }, 401)
+
+    const now = Math.floor(Date.now() / 1000)
+    await db.prepare('UPDATE accounts SET password = ?, updated_at = ? WHERE user_id = ? AND provider_id = ?')
+      .bind(await hashPw(body.newPassword), now, user.id, 'email').run()
+
+    // Revoca las demás sesiones; la actual (cookie de esta petición) sigue viva.
+    const cookie = c.req.header('Cookie') ?? ''
+    const token  = cookie.match(/(?:^|;\s*)pp_session=([^;]+)/)?.[1]
+    await db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?')
+      .bind(user.id, token ?? '').run()
+
+    return jsonRes({ success: true })
+  } catch (err) {
+    return safeError(c, 'Password change failed', err)
+  }
+})
+
 // ─── GET /api/auth/session ────────────────────────────────────────────────────
 app.get('/api/auth/session', async (c) => {
   const cookie = c.req.header('Cookie') ?? ''
