@@ -10,6 +10,6 @@
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
-    "wrangler": "^3.85.0"
+    "wrangler": "^4.176.0"
   }
 }
