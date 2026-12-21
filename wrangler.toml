@@ -34,5 +34,5 @@ id = "a48f8c6c49a04196bcb5bcc485ae547f"
 ENVIRONMENT = "production"
 
 # Cron: limpieza automática cada hora
-[[triggers]]
+[triggers]
 crons = ["0 * * * *"]
