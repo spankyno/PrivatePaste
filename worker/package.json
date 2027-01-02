@@ -10,7 +10,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "hono": "^4.13.27",
+    "hono": "^4.13.28",
     "nanoid": "^5.0.7",
     "zod": "^4.6.7"
   },
